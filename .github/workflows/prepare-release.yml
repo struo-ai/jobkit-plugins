@@ -1,0 +1,69 @@
+name: Prepare release
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump; auto reads Conventional Commits
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+  push:
+    branches: [main]
+permissions: {}
+concurrency:
+  group: prepare-release-${{ github.event_name == 'workflow_dispatch' && 'manual' || github.sha }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-convco
+      - name: Prepare version and changelog
+        id: prepare
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+          force=()
+          [ "$BUMP" = auto ] || force=("--$BUMP")
+          next="$(convco version --config .github/versionrc --bump "${force[@]}")"
+          if git rev-parse -q --verify "refs/tags/v$next" >/dev/null; then
+            echo "Nothing to release since v$next."
+            exit 0
+          fi
+          convco changelog --config .github/versionrc --unreleased "$next" > CHANGELOG.md
+          node scripts/release-version.mjs "$next"
+          printf '{"commit":"%s","version":"%s"}\n' "$GITHUB_SHA" "$next" > .github/release-source.json
+          echo "version=v$next" >> "$GITHUB_OUTPUT"
+      - name: Open release PR
+        if: steps.prepare.outputs.version
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
+          branch: release/next
+          title: "chore(release): ${{ steps.prepare.outputs.version }}"
+          commit-message: "chore(release): ${{ steps.prepare.outputs.version }}"
+          body: Review the version and CHANGELOG.md. Squash merge with this title creates the release tag and starts the production release workflow.
+  tag:
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release):')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create tag with a token that triggers downstream workflows
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: node scripts/tag-release.mjs

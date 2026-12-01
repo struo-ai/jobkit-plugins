@@ -1,5 +1,7 @@
 # Jobkit plugins
 
+Checks and version-tag releases: [RELEASING.md](RELEASING.md).
+
 Connect Claude, ChatGPT and Codex to [Jobkit](https://jobkit.cz): find jobs and
 customers, create work and plan visits in the company you sign in to.
 
@@ -71,6 +73,6 @@ One directory, `plugins/jobkit`, serves both ecosystems: Claude reads
 and `mcp.json`, and both load `skills/`. The two marketplace catalogs at the
 repository root point at it.
 
-To release, bump `version` in both manifests, merge, then push a
-matching `v<version>` tag. The release workflow attaches the Claude upload
-archive and its checksum.
+To release, run **Prepare release** on main and squash merge its version/changelog PR.
+The resulting tag triggers the archive and checksum publisher. See [RELEASING.md](RELEASING.md)
+for the release token and local hook setup.
