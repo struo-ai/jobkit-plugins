@@ -1,0 +1,18 @@
+name: Set up Convco
+description: Install the pinned and checksum verified changelog generator
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CONVCO_VERSION: v0.7.1
+        CONVCO_SHA256: c0088e64cfa3660dd7b5e63dd0555a7e5343daf11295ddce376c928e3f105f10
+      run: |
+        set -euo pipefail
+        directory="$(mktemp -d "$RUNNER_TEMP/convco.XXXXXX")"
+        archive="convco-$CONVCO_VERSION-x86_64-unknown-linux-musl.tar.gz"
+        curl --fail --location --retry 3 "https://github.com/convco/convco/releases/download/$CONVCO_VERSION/$archive" --output "$directory/convco.tar.gz"
+        printf '%s  %s\n' "$CONVCO_SHA256" "$directory/convco.tar.gz" | sha256sum --check
+        tar -xzf "$directory/convco.tar.gz" --directory "$directory" --strip-components=1
+        chmod +x "$directory/convco"
+        echo "$directory" >> "$GITHUB_PATH"
