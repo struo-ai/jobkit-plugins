@@ -9,14 +9,17 @@ import { fileURLToPath } from 'node:url';
 const runner = fileURLToPath(new URL('./check-staged.mjs', import.meta.url));
 function fixture() {
   const root = mkdtempSync(path.join(tmpdir(), 'staged-check-test-'));
+  const env = { ...process.env };
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES']) delete env[key];
   const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8',
-    env: { ...process.env, GIT_DIR: path.join(root, '.git'), GIT_WORK_TREE: root, GIT_INDEX_FILE: path.join(root, '.git/index') } }).trim();
+    env: { ...env, GIT_DIR: path.join(root, '.git'), GIT_WORK_TREE: root, GIT_INDEX_FILE: path.join(root, '.git/index') } }).trim();
   const write = (file, value) => { mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); writeFileSync(path.join(root, file), value); };
   git(['init', '--quiet']);
+  git(['config', 'core.hooksPath', path.join(root, '.fixture-hooks')]);
   git(['config', 'user.name', 'Fixture']);
   git(['config', 'user.email', 'fixture@example.invalid']);
   const run = script => spawnSync(process.execPath, [runner, process.execPath, script], { cwd: root, encoding: 'utf8',
-    env: { ...process.env, GIT_DIR: path.join(root, '.git'), GIT_WORK_TREE: root, GIT_INDEX_FILE: path.join(root, '.git/index') } });
+    env: { ...env, GIT_DIR: path.join(root, '.git'), GIT_WORK_TREE: root, GIT_INDEX_FILE: path.join(root, '.git/index') } });
   return { root, git, write, run, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
 test('checks exactly the staged content and preserves partial staging on success and failure', () => {
